@@ -39,10 +39,10 @@ def export_reviews_csv(reviews: List[ProcessedReview]) -> str:
 
 
 def export_insights_csv(insights: ProcessedInsights) -> str:
-    """Export extracted Pain Points and Pros as a CSV string."""
+    """Export extracted Pain Points, Pros, and Top Past Year Reviews as a CSV string."""
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(["Category", "Rank", "Theme", "Mentions", "Severity_or_Intensity", "Representative_Quote"])
+    writer.writerow(["Category", "Rank", "Theme_or_Source", "Mentions_or_Rating", "Severity_or_Date", "Representative_Quote_or_Text"])
     
     for p in insights.pain_points:
         writer.writerow([
@@ -52,6 +52,12 @@ def export_insights_csv(insights: ProcessedInsights) -> str:
     for p in insights.pros:
         writer.writerow([
             "Pro", p.rank, p.theme, p.frequency, p.severity, p.representative_quote
+        ])
+
+    for item in getattr(insights, "top_past_year_reviews", []):
+        rating_str = f"{item.get('rating')}/5" if item.get("rating") else "N/A"
+        writer.writerow([
+            "Top Past Year Review", item.get("rank"), item.get("source", "").upper(), rating_str, item.get("date"), item.get("text")
         ])
         
     return output.getvalue()
@@ -86,6 +92,19 @@ def export_markdown_report(insights: ProcessedInsights) -> str:
             md.append(f"### {p.rank}. {p.theme}")
             md.append(f"- **Mentions:** {p.frequency} reviews | **Positive Intensity:** {'⭐' * p.severity} ({p.severity}/5)")
             md.append(f"- **Representative Quote:** *\"{p.representative_quote}\"*\n")
+
+    top_reviews = getattr(insights, "top_past_year_reviews", [])
+    if top_reviews:
+        md.append("## ⭐ Top 10 Ranked Reviews (Past 1 Year)")
+        for item in top_reviews:
+            src = item.get('source', '').upper()
+            rating_str = f"★ {item.get('rating')}/5" if item.get('rating') else "N/A"
+            date_str = item.get('date', 'Recent')
+            kw_str = ", ".join([f"`{kw}`" for kw in item.get('matched_keywords', [])])
+            md.append(f"### #{item.get('rank')}. [{src}] ({rating_str}) — {date_str}")
+            if kw_str:
+                md.append(f"- **Matched Keywords:** {kw_str}")
+            md.append(f"- **Review Excerpt:** *\"{item.get('text')}\"*\n")
             
     return "\n".join(md)
 
@@ -144,5 +163,21 @@ def export_pdf_report(insights: ProcessedInsights) -> bytes:
         pdf.set_font("Helvetica", "I", 10)
         pdf.multi_cell(w=epw, h=5, text=f'Quote: "{clean_quote}"')
         pdf.ln(2)
+
+    top_reviews = getattr(insights, "top_past_year_reviews", [])
+    if top_reviews:
+        pdf.ln(4)
+        pdf.set_font("Helvetica", "B", 14)
+        pdf.cell(w=epw, h=8, text="Top 10 Ranked Reviews (Past 1 Year)", new_x="LMARGIN", new_y="NEXT")
+        pdf.set_font("Helvetica", "", 11)
+        for item in top_reviews:
+            clean_txt = item.get('text', '').encode('latin-1', 'replace').decode('latin-1')
+            src = item.get('source', '').upper()
+            rating_str = f"{item.get('rating')}/5" if item.get('rating') else "N/A"
+            pdf.set_font("Helvetica", "B", 10)
+            pdf.multi_cell(w=epw, h=5, text=f"#{item.get('rank')}. [{src}] Rating: {rating_str} ({item.get('date')})")
+            pdf.set_font("Helvetica", "I", 10)
+            pdf.multi_cell(w=epw, h=5, text=f'"{clean_txt}"')
+            pdf.ln(2)
         
     return bytes(pdf.output())

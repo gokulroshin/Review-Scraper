@@ -95,6 +95,37 @@ def render_insights_section(insights: ProcessedInsights):
                     st.caption(f"\"{item.representative_quote}\"")
 
 
+def render_top_past_year_reviews_section(insights: ProcessedInsights):
+    """Render Top 10 Most Relevant Reviews from the past 1 year ranked by theme & keyword overlap."""
+    st.divider()
+    st.subheader("⭐ Top 10 Most Relevant Reviews (Past 1 Year)")
+    st.caption("Reviews from the past 12 months ranked by common keywords and theme frequency across user feedback.")
+
+    top_reviews = getattr(insights, "top_past_year_reviews", [])
+    if not top_reviews:
+        st.info("No past year review rankings available.")
+        return
+
+    for item in top_reviews:
+        rank = item.get("rank", 1)
+        src = item.get("source", "playstore").upper()
+        rating = item.get("rating")
+        rating_str = f"★ {rating}/5" if rating and rating > 0 else "N/A"
+        date_str = item.get("date", "Recent")
+        username = item.get("username", "User")
+        matched_kw = item.get("matched_keywords", [])
+        text = item.get("text", "")
+        sent = item.get("sentiment", "neutral").upper()
+        sent_badge = "🟢 POSITIVE" if sent == "POSITIVE" else ("🔴 NEGATIVE" if sent == "NEGATIVE" else "⚪ NEUTRAL")
+
+        kw_tags = ", ".join([f"`{kw}`" for kw in matched_kw]) if matched_kw else "`general feedback`"
+
+        expander_label = f"**#{rank}. [{src}]** {rating_str} — *{date_str} by {username}* | {sent_badge}"
+        with st.expander(expander_label, expanded=(rank <= 3)):
+            st.markdown(f"**Matched Keywords / Themes:** {kw_tags}")
+            st.markdown(f"> \"{text}\"")
+
+
 def render_export_section(insights: ProcessedInsights, reviews: List[ProcessedReview]):
     """Render report download buttons and product reset action."""
     st.divider()

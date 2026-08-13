@@ -1,10 +1,10 @@
 import unittest
 from unittest.mock import MagicMock
-from datetime import date
+from datetime import date, timedelta, datetime
 
 from models import Source, Sentiment, ProcessedReview, ThemeItem
 from processing.sentiment import score_sentiment, enrich_reviews_with_sentiment
-from processing.insights import compute_statistics, InsightGenerator
+from processing.insights import compute_statistics, rank_top_past_year_reviews, InsightGenerator
 
 
 class TestInsights(unittest.TestCase):
@@ -44,6 +44,24 @@ class TestInsights(unittest.TestCase):
         # Volume over time
         self.assertEqual(len(stats["volume_over_time"]), 2)
 
+    def test_rank_top_past_year_reviews(self):
+        today = datetime.utcnow().date()
+        recent_date = today - timedelta(days=30)
+        old_date = today - timedelta(days=500)
+
+        reviews = [
+            ProcessedReview(id="1", source=Source.PLAYSTORE, text="Frequent app crashes after update", original_text="Frequent app crashes after update", rating=1, date=recent_date, sentiment=Sentiment.NEGATIVE, sentiment_score=-0.8),
+            ProcessedReview(id="2", source=Source.APPSTORE, text="Great interface and smooth sync capability", original_text="Great interface and smooth sync capability", rating=5, date=recent_date, sentiment=Sentiment.POSITIVE, sentiment_score=0.9),
+            ProcessedReview(id="3", source=Source.REDDIT, text="Very old feedback from long ago", original_text="Very old feedback from long ago", rating=3, date=old_date, sentiment=Sentiment.NEUTRAL, sentiment_score=0.0)
+        ]
+        pains = [ThemeItem(rank=1, theme="Frequent app crashes", frequency=1, severity=5, representative_quote="Crashes")]
+        pros = [ThemeItem(rank=1, theme="Smooth sync capability", frequency=1, severity=5, representative_quote="Sync")]
+
+        top = rank_top_past_year_reviews(reviews, pains, pros, top_k=10)
+        self.assertGreaterEqual(len(top), 2)
+        self.assertEqual(top[0]["rank"], 1)
+        self.assertIn("matched_keywords", top[0])
+
     def test_insight_generator_with_mock_llm(self):
         mock_llm = MagicMock()
         mock_llm.is_available.return_value = True
@@ -76,6 +94,7 @@ class TestInsights(unittest.TestCase):
         self.assertEqual(insights.pain_points[0].theme, "Crashes on startup")
         self.assertEqual(len(insights.pros), 1)
         self.assertEqual(insights.pros[0].theme, "Fast sync")
+        self.assertGreaterEqual(len(insights.top_past_year_reviews), 1)
 
 
 if __name__ == "__main__":

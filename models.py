@@ -137,6 +137,7 @@ class ProcessedInsights:
     sentiment_by_source: Dict[str, Dict[str, int]] # {"playstore": {"positive": 60, ...}}
     pain_points: List[ThemeItem] = field(default_factory=list)
     pros: List[ThemeItem] = field(default_factory=list)
+    top_past_year_reviews: List[Dict[str, Any]] = field(default_factory=list)
     generated_at: datetime = field(default_factory=datetime.utcnow)
     model_used: str = "llama-3.3-70b-versatile"
 
@@ -151,6 +152,7 @@ class ProcessedInsights:
             "sentiment_by_source": self.sentiment_by_source,
             "pain_points": [p.to_dict() for p in self.pain_points],
             "pros": [p.to_dict() for p in self.pros],
+            "top_past_year_reviews": self.top_past_year_reviews,
             "generated_at": self.generated_at.isoformat() if isinstance(self.generated_at, (date, datetime)) else str(self.generated_at),
             "model_used": self.model_used
         }
@@ -163,6 +165,8 @@ class ProcessedInsights:
             data["pain_points"] = [ThemeItem.from_dict(p) if isinstance(p, dict) else p for p in data["pain_points"]]
         if "pros" in data:
             data["pros"] = [ThemeItem.from_dict(p) if isinstance(p, dict) else p for p in data["pros"]]
+        if "top_past_year_reviews" not in data:
+            data["top_past_year_reviews"] = []
         if "rating_distribution" in data and isinstance(data["rating_distribution"], dict):
             data["rating_distribution"] = {int(k): v for k, v in data["rating_distribution"].items()}
         if "generated_at" in data and isinstance(data["generated_at"], str):

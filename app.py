@@ -13,6 +13,7 @@ from ui.dashboard import (
     render_metrics_row,
     render_charts_section,
     render_insights_section,
+    render_top_past_year_reviews_section,
     render_export_section
 )
 from ui.chat import render_chat_interface
@@ -117,9 +118,10 @@ try:
         st.session_state.messages = [] # Reset chat history for new product query
         st.session_state.rag_indexed = False
 
-        # Check if fresh cached insights & reviews exist in SQLite DB
+        # Check if fresh cached insights & reviews exist in SQLite DB (ensuring valid non-empty themes)
         cached_insights = db.get_insights(product_slug)
-        if cached_insights and db.is_cache_fresh(product_slug, ttl_hours=config.scrape_cache_ttl_hours):
+        has_themes = cached_insights and (len(cached_insights.pain_points) > 0 or len(cached_insights.pros) > 0)
+        if cached_insights and has_themes and db.is_cache_fresh(product_slug, ttl_hours=config.scrape_cache_ttl_hours):
             st.info(f"⚡ Loaded fresh cached review insights for **{product_name}** from SQLite database.")
             st.session_state.processed_insights = cached_insights
             raw_reviews = db.get_reviews(product_slug)
@@ -196,11 +198,15 @@ try:
             # Ranked Pain Points & Pros Cards
             render_insights_section(insights)
 
+            # Top 10 Past Year Reviews (Ranked by Keywords & Themes)
+            render_top_past_year_reviews_section(insights)
+
             # Report & Dataset Downloads
             render_export_section(insights, cleaned_reviews)
 
             # Grounded RAG Chat Interface
             render_chat_interface(st.session_state.product_name, cleaned_reviews, qa_engine)
+
 
     elif st.session_state.pipeline_status == "idle":
         # Landing View
